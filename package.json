@@ -1,0 +1,13 @@
+{
+  "name": "frankfurt-foody",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Swipe through Frankfurt food & drink spots, Tinder-style.",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}

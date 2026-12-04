@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Foody FFM</title>
+  <meta name="theme-color" content="#16110f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Foody FFM">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Passphrase gate -->
+  <section id="login" class="screen hidden">
+    <div class="login-box">
+      <div class="logo">🍜🥨🍷</div>
+      <h1>Foody FFM</h1>
+      <p>Swipe through every food &amp; drink spot in Frankfurt.</p>
+      <form id="login-form">
+        <input id="pass" type="password" placeholder="Passphrase" autocomplete="current-password" autocapitalize="off">
+        <button type="submit" class="primary">Let's eat</button>
+        <p id="login-error" class="error hidden">That's not it. Try again.</p>
+      </form>
+    </div>
+  </section>
+
+  <main id="app" class="hidden">
+    <!-- Swipe -->
+    <section id="tab-swipe" class="tab active">
+      <header class="topbar">
+        <span class="brand">Foody FFM</span>
+        <span id="deck-count" class="muted"></span>
+      </header>
+      <div id="stack" class="stack"></div>
+      <div id="deck-empty" class="empty hidden"></div>
+      <div class="actions">
+        <button id="btn-undo" class="round small" aria-label="Undo">↺</button>
+        <button id="btn-left" class="round big nope" aria-label="Back in line">✕</button>
+        <button id="btn-right" class="round big like" aria-label="Add to roster">♥</button>
+        <button id="btn-info" class="round small" aria-label="Details">i</button>
+      </div>
+    </section>
+
+    <!-- Roster -->
+    <section id="tab-roster" class="tab">
+      <header class="topbar">
+        <span class="brand">Our roster</span>
+        <div class="seg">
+          <button data-filter="togo" class="on">To go <b id="n-togo">0</b></button>
+          <button data-filter="visited">Visited <b id="n-visited">0</b></button>
+        </div>
+      </header>
+      <ul id="roster-list" class="roster"></ul>
+      <div id="roster-empty" class="empty hidden">Nothing here yet. Swipe right on spots you want to try.</div>
+    </section>
+
+    <!-- Map -->
+    <section id="tab-map" class="tab">
+      <div id="map"></div>
+      <div class="map-legend"><span class="dot togo"></span>To go <span class="dot visited"></span>Visited</div>
+    </section>
+
+    <nav class="tabbar">
+      <button data-tab="swipe" class="on"><span>🔥</span>Swipe</button>
+      <button data-tab="roster"><span>📋</span>Roster</button>
+      <button data-tab="map"><span>🗺️</span>Map</button>
+    </nav>
+  </main>
+
+  <!-- Detail sheet -->
+  <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-backdrop"></div>
+    <div class="sheet-body">
+      <div class="sheet-handle"></div>
+      <div id="sheet-content"></div>
+    </div>
+  </div>
+
+  <!-- Vibe check after rating a visit -->
+  <div id="vibe" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="vibe-title">What's the vibe?</h3>
+      <p class="muted">Tap the words that fit, or write your own.</p>
+      <div id="vibe-words" class="vibe-words"></div>
+      <input id="vibe-text" type="text" placeholder="Your own words…" maxlength="160">
+      <div class="modal-actions">
+        <button id="vibe-skip">Skip</button>
+        <button id="vibe-save" class="primary">Save to note</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
