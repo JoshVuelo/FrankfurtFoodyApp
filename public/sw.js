@@ -1,5 +1,5 @@
 // App-shell cache. API calls and photos always go to the network.
-const CACHE = 'foody-v1'
+const CACHE = 'foody-v2'
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest', '/img/icon.svg', '/img/nophoto.svg']
 
 self.addEventListener('install', e => {

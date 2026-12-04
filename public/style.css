@@ -134,3 +134,33 @@ a { color: inherit; }
 
 .toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + var(--safe-b) + 90px); transform: translateX(-50%);
   background: #000c; padding: 10px 16px; border-radius: 12px; z-index: 3000; font-size: 14px; max-width: 90vw; text-align: center; }
+
+/* --- v2 --- */
+.pp { font-weight: 700; color: #ffd9c9; }
+.card .eye { position: absolute; top: 34px; left: 12px; z-index: 4; width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(0,0,0,.45); font-size: 18px; display: grid; place-items: center; }
+body.clean .card .info, body.clean .card .shade { opacity: 0; pointer-events: none; }
+.card .info, .card .shade { transition: opacity .2s ease; }
+.actions { padding-bottom: 16px; }
+.sheet-body { touch-action: pan-y; }
+.sheet-close { position: absolute; top: 10px; right: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--panel2); color: var(--muted); font-size: 16px; }
+.sheet-body { position: absolute; }
+#sheet-content { position: relative; }
+.sheet h3 { padding-right: 40px; }
+.sheet .links a.menu { background: #3b2b5a; }
+.sheet .links a.loading { opacity: .6; }
+.vibe-text { font-size: 15px; line-height: 1.5; margin: 0 0 8px; }
+.aspects { display: flex; flex-wrap: wrap; gap: 6px; }
+.aspect { padding: 5px 10px; border-radius: 999px; font-size: 13px; background: var(--panel2); }
+.aspect.pos { background: #1f3a2a; }
+.aspect.neg { background: #45222a; }
+.modal { position: fixed; inset: 0; z-index: 2500; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 20px; }
+.modal-box { width: 100%; max-width: 380px; background: var(--panel); border-radius: 20px; padding: 18px; }
+.modal-box h3 { margin: 0 0 4px; font-size: 18px; }
+.vibe-words { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.vw { padding: 7px 12px; border-radius: 999px; background: var(--panel2); font-size: 14px; }
+.vw.on { background: var(--accent); color: #fff; }
+#vibe-text { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #3a2f2a; background: var(--panel2); color: var(--text); font-size: 15px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+.modal-actions button { flex: 1; padding: 12px; border-radius: 12px; background: var(--panel2); font-weight: 600; }
+.modal-actions .primary { background: var(--accent); }

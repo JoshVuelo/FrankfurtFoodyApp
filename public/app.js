@@ -4,6 +4,14 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)]
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
 let PASS = localStorage.getItem('foody-pass') || ''
+let CLEAN = localStorage.getItem('foody-clean') === '1' // hide card text to see the full photo
+document.body.classList.toggle('clean', CLEAN)
+function toggleClean() {
+  CLEAN = !CLEAN
+  localStorage.setItem('foody-clean', CLEAN ? '1' : '0')
+  document.body.classList.toggle('clean', CLEAN)
+  $$('.card .eye').forEach(b => (b.textContent = CLEAN ? '👁' : '🙈'))
+}
 const deck = []            // upcoming cards (deck[0] = top)
 const history = []         // [{spot, dir}] for undo
 let loadingDeck = false
@@ -66,7 +74,10 @@ function switchTab(name) {
 
 // ---------- card rendering ----------
 function stars(r) { return r == null ? '' : `<span class="star">★ ${r.toFixed(1)}</span>` }
-function price(p) { return p == null ? '' : `<span>${p === 0 ? 'Free' : '€'.repeat(p)}</span>` }
+function price(spot) {
+  if (spot.pp) return `<span class="pp" title="${esc(spot.pp.basis)}">≈ €${spot.pp.eur} pp</span>`
+  return spot.price ? `<span>${'€'.repeat(spot.price)}</span>` : ''
+}
 function count(n) { return `<span>${n ? n.toLocaleString('en') : 'no'} reviews</span>` }
 function wordsHtml(words, max = 5) {
   const parts = []
@@ -89,17 +100,18 @@ function cardEl(spot) {
     <div class="photo">${photos.length ? `<img alt="" loading="eager">` : `<img alt="" src="/img/nophoto.svg">`}</div>
     ${photos.length > 1 ? `<div class="bars">${photos.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     <div class="credit"></div>
+    <button class="eye" aria-label="Show or hide text">${CLEAN ? '👁' : '🙈'}</button>
     <div class="shade"></div>
     <div class="stamp like">ROSTER</div><div class="stamp nope">LATER</div>
     <div class="info">
       <h2>${esc(spot.name)}</h2>
       <div class="meta">
         <span class="chip ${spot.newness?.tag || ''}">${esc(spot.newness?.label || '')}</span>
-        ${stars(spot.rating)} ${count(spot.count)} ${price(spot.price)}
+        ${stars(spot.rating)} ${count(spot.count)} ${price(spot)}
       </div>
       <div class="meta"><span>${esc(spot.type)}</span><span class="muted">${esc(spot.address)}</span></div>
       ${wordsHtml(spot.words)}
-      ${spot.summary ? `<p class="summary">${esc(spot.summary)}</p>` : ''}
+      ${spot.summary || spot.vibe?.text ? `<p class="summary">${esc(spot.summary || spot.vibe.text)}</p>` : ''}
     </div>`
   el._photo = 0
   setPhoto(el, spot, 0)
@@ -196,11 +208,14 @@ async function undo() {
   renderStack()
 }
 
+const SWIPE_MIN = 110
 function attachDrag(el, spot) {
+  $('.eye', el)?.addEventListener('click', e => { e.stopPropagation(); toggleClean() })
   if (el._drag) return
   el._drag = true
   let x0 = 0, y0 = 0, dx = 0, dy = 0, dragging = false, moved = false
   el.addEventListener('pointerdown', e => {
+    if (e.target.closest('.eye')) return
     dragging = true; moved = false; x0 = e.clientX; y0 = e.clientY; dx = dy = 0
     el.classList.remove('anim')
     el.setPointerCapture(e.pointerId)
@@ -211,14 +226,21 @@ function attachDrag(el, spot) {
     if (Math.abs(dx) + Math.abs(dy) > 8) moved = true
     if (!moved) return
     el.style.transform = `translate(${dx}px, ${dy * 0.3}px) rotate(${dx / 18}deg)`
-    $('.stamp.like', el).style.opacity = Math.max(0, Math.min(1, dx / 90))
-    $('.stamp.nope', el).style.opacity = Math.max(0, Math.min(1, -dx / 90))
+    const sure = Math.abs(dx) > 1.6 * Math.abs(dy) ? 1 : 0.3
+    $('.stamp.like', el).style.opacity = sure * Math.max(0, Math.min(1, dx / SWIPE_MIN))
+    $('.stamp.nope', el).style.opacity = sure * Math.max(0, Math.min(1, -dx / SWIPE_MIN))
   })
   const end = e => {
     if (!dragging) return
     dragging = false
-    if (!moved) return tap(e)
-    if (Math.abs(dx) > 100) return swipe(dx > 0 ? 'right' : 'left')
+    if (!moved) return e.type === 'pointerup' ? tap(e) : undefined
+    // Only count clear sideways swipes that end over the card area, not ones that drift
+    // down towards the buttons / tab bar.
+    const r = $('#stack').getBoundingClientRect()
+    const endedInside = e.clientY < r.bottom + 10
+    if (e.type === 'pointerup' && endedInside && Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > 1.6 * Math.abs(dy)) {
+      return swipe(dx > 0 ? 'right' : 'left')
+    }
     el.classList.add('anim')
     el.style.transform = ''
     $$('.stamp', el).forEach(s => (s.style.opacity = 0))
@@ -229,7 +251,7 @@ function attachDrag(el, spot) {
   function tap(e) {
     const r = el.getBoundingClientRect()
     const y = e.clientY - r.top
-    if (y > r.height * 0.55) return openSheet(spot) // tapped the info area
+    if (!CLEAN && y > r.height * 0.55) return openSheet(spot) // tapped the info area
     const n = (spot.photos || []).length
     if (n < 2) return
     const x = e.clientX - r.left
@@ -249,30 +271,108 @@ document.addEventListener('keydown', e => {
 })
 
 // ---------- detail sheet ----------
+const SENT = { pos: '👍', mixed: '🤷', neg: '👎' }
+function vibeHtml(spot) {
+  const v = spot.vibe || {}
+  const text = spot.summary || v.text
+  const chips = (v.aspects || []).map(a => `<span class="aspect ${a.sentiment}">${SENT[a.sentiment]} ${esc(a.label.replace(/^the /, ''))}</span>`).join('')
+  if (!text && !chips) return '<p class="muted">Not enough reviews to sum up yet.</p>'
+  return `${text ? `<p class="vibe-text">${esc(text)}</p>` : ''}${chips ? `<div class="aspects">${chips}</div>` : ''}
+    ${spot.summaryIsAi ? '<p class="disclaimer">Summarized with Gemini by Google</p>' : `<p class="disclaimer">Summed up from the latest Google reviews${v.reviewAvg ? ` (avg ★ ${v.reviewAvg})` : ''}</p>`}`
+}
+
 function openSheet(spot, entry = null) {
   const photos = spot.photos || []
+  const menuFallback = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(spot.name + ' Frankfurt Speisekarte')}`
   $('#sheet-content').innerHTML = `
+    <button class="sheet-close" aria-label="Close">✕</button>
     <h3>${esc(spot.name)}</h3>
     <div class="meta"><span class="chip ${spot.newness?.tag || ''}">${esc(spot.newness?.label || '')}</span>
-      ${stars(spot.rating)} ${count(spot.count)} ${price(spot.price)}</div>
+      ${stars(spot.rating)} ${count(spot.count)} ${price(spot)}</div>
     <div class="meta"><span>${esc(spot.type)}</span><span class="muted">${esc(spot.address)}</span></div>
-    ${photos.length ? `<div class="gallery">${photos.map(p => `<img alt="" loading="lazy" src="${photoUrl(p.n)}">`).join('')}</div>` : ''}
-    ${spot.summary ? `<h4>${spot.summaryIsAi ? 'What people say' : 'About'}</h4><p>${esc(spot.summary)}</p>
-      ${spot.summaryIsAi ? '<p class="disclaimer">Summarized with Gemini by Google</p>' : ''}` : ''}
-    <h4>Review words</h4>${wordsHtml(spot.words, 10) || '<p class="muted">Not enough reviews yet.</p>'}
-    ${(spot.snippets || []).length ? `<h4>Reviews</h4>${spot.snippets.map(s => `<blockquote>${esc(s.text)}<cite>${'★'.repeat(s.rating || 0)} · ${esc(s.author)}</cite></blockquote>`).join('')}` : ''}
-    ${entry ? `<h4>Our note</h4><textarea class="note" placeholder="What to order, who recommended it…">${esc(entry.note || '')}</textarea>` : ''}
+    ${spot.pp ? `<p class="muted">≈ €${spot.pp.eur} per person (${esc(spot.pp.basis)}, rough estimate)</p>` : ''}
     <div class="links">
+      <a class="menu" href="${menuFallback}" target="_blank" rel="noopener">📖 Menu</a>
       ${spot.maps ? `<a class="go" href="${esc(spot.maps)}" target="_blank" rel="noopener">Google Maps</a>` : ''}
       ${spot.web ? `<a href="${esc(spot.web)}" target="_blank" rel="noopener">Website</a>` : ''}
     </div>
-    <p class="disclaimer">Data © Google · newness is estimated from review dates</p>`
+    ${photos.length ? `<div class="gallery">${photos.map(p => `<img alt="" loading="lazy" src="${photoUrl(p.n)}">`).join('')}</div>` : ''}
+    <h4>What people say</h4>${vibeHtml(spot)}
+    <h4>Review words</h4>${wordsHtml(spot.words, 10) || '<p class="muted">Not enough reviews yet.</p>'}
+    ${spot.maps ? `<p><a class="muted" href="${esc(spot.maps)}" target="_blank" rel="noopener">Read all reviews on Google Maps →</a></p>` : ''}
+    ${entry ? `<h4>Our note</h4><textarea class="note" placeholder="What to order, who recommended it…">${esc(entry.note || '')}</textarea>` : ''}
+    <p class="disclaimer">Data © Google · newness and € are estimates</p>`
   const note = $('#sheet-content .note')
   if (note) note.addEventListener('change', () => updateEntry(spot.id, { note: note.value }))
+  $('#sheet-content .sheet-close').addEventListener('click', closeSheet)
+  const menuA = $('#sheet-content a.menu')
+  if (spot.web) {
+    menuA.classList.add('loading')
+    api(`menu?id=${encodeURIComponent(spot.id)}`).then(m => {
+      menuA.href = m.url
+      if (m.kind === 'photos') menuA.textContent = '📷 Menu photos'
+    }).catch(() => {}).finally(() => menuA.classList.remove('loading'))
+  } else {
+    menuA.textContent = '📷 Menu photos'
+  }
+  const body = $('.sheet-body')
+  body.style.transform = ''
+  body.scrollTop = 0
   $('#sheet').classList.remove('hidden')
 }
-$('.sheet-backdrop').addEventListener('click', () => $('#sheet').classList.add('hidden'))
-$('.sheet-handle').addEventListener('click', () => $('#sheet').classList.add('hidden'))
+
+function closeSheet() {
+  const body = $('.sheet-body')
+  body.style.transition = 'transform .2s ease'
+  body.style.transform = 'translateY(100%)'
+  setTimeout(() => { $('#sheet').classList.add('hidden'); body.style.transition = ''; body.style.transform = '' }, 200)
+}
+$('.sheet-backdrop').addEventListener('click', closeSheet)
+
+// Drag the sheet down (from the handle, or anywhere when scrolled to the top) to close it.
+;(() => {
+  const body = $('.sheet-body')
+  let y0 = null, dy = 0
+  body.addEventListener('touchstart', e => {
+    const onHandle = e.target.closest('.sheet-handle')
+    if (body.scrollTop > 0 && !onHandle) { y0 = null; return }
+    y0 = e.touches[0].clientY; dy = 0
+  }, { passive: true })
+  body.addEventListener('touchmove', e => {
+    if (y0 === null) return
+    dy = e.touches[0].clientY - y0
+    if (dy > 0) { body.style.transform = `translateY(${dy}px)`; e.preventDefault() }
+  }, { passive: false })
+  body.addEventListener('touchend', () => {
+    if (y0 === null) return
+    y0 = null
+    if (dy > 90) closeSheet()
+    else { body.style.transition = 'transform .2s ease'; body.style.transform = ''; setTimeout(() => (body.style.transition = ''), 200) }
+  })
+  $('.sheet-handle').addEventListener('click', closeSheet)
+})()
+
+// ---------- vibe check after rating ----------
+function vibePrompt(item, stars) {
+  const words = [...(item.spot.words?.en || []).slice(0, 6), ...(item.spot.words?.de || []).slice(0, 4)].map(w => w[0])
+  const box = $('#vibe')
+  $('#vibe-title').textContent = `${'★'.repeat(stars)} for ${item.spot.name}. What's the vibe?`
+  $('#vibe-words').innerHTML = words.map(w => `<button class="vw">${esc(w)}</button>`).join('') || '<span class="muted">No review words for this spot.</span>'
+  $('#vibe-text').value = ''
+  box.classList.remove('hidden')
+  $('#vibe-words').onclick = e => { const b = e.target.closest('.vw'); if (b) b.classList.toggle('on') }
+  $('#vibe-skip').onclick = () => box.classList.add('hidden')
+  $('#vibe-save').onclick = async () => {
+    const picked = $$('#vibe-words .vw.on').map(b => b.textContent)
+    const own = $('#vibe-text').value.trim()
+    box.classList.add('hidden')
+    if (!picked.length && !own) return
+    const line = `Vibe ${'★'.repeat(stars)}: ${[picked.join(', '), own].filter(Boolean).join(' – ')}`
+    const note = item.entry.note ? `${item.entry.note}\n${line}` : line
+    await updateEntry(item.spot.id, { note })
+    toast('Saved to your note')
+  }
+}
 
 // ---------- roster ----------
 async function loadRoster() {
@@ -325,7 +425,9 @@ $('#roster-list').addEventListener('click', async e => {
   if (act === 'visited') await updateEntry(id, { visited: !item.entry.visited })
   if (act === 'rate') {
     const n = Number(e.target.dataset.n)
-    await updateEntry(id, { rating: item.entry.rating === n ? null : n })
+    const clearing = item.entry.rating === n
+    await updateEntry(id, { rating: clearing ? null : n })
+    if (!clearing) { renderRoster(); return vibePrompt(item, n) }
   }
   if (act === 'remove') {
     if (!confirmRemove(item.spot.name)) return

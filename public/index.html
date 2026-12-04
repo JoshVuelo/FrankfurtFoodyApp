@@ -82,6 +82,20 @@
     </div>
   </div>
 
+  <!-- Vibe check after rating a visit -->
+  <div id="vibe" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="vibe-title">What's the vibe?</h3>
+      <p class="muted">Tap the words that fit, or write your own.</p>
+      <div id="vibe-words" class="vibe-words"></div>
+      <input id="vibe-text" type="text" placeholder="Your own words…" maxlength="160">
+      <div class="modal-actions">
+        <button id="vibe-skip">Skip</button>
+        <button id="vibe-save" class="primary">Save to note</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
